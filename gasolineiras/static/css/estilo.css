@@ -194,3 +194,4 @@ h1 { font-family: var(--titulos); font-size: 26px; line-height: 1.15; letter-spa
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+.pe p + p { margin-top: 6px; }

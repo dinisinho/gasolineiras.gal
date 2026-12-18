@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import logging
 from os import getenv
 
 from flask import Flask, render_template, request, url_for
 from waitress import serve
 
 from functions import (COMBUSTIBLE_DEFECTO, COMBUSTIBLES, NOMES_COMBUSTIBLES, ErroDatos,
-                       obter_datos, ordena_por_prezo, preto_de, resumo)
+                       inicia_actualizacion, obter_datos, ordena_por_prezo, preto_de, resumo)
 
 TEXTO_DOAZON_DEFECTO = "Manter esta web ten algún que outro gasto. Se queres e podes, axúdanos a sufragalos."
 URL_DOAZON = "https://www.paypal.com/donate/?hosted_button_id=RL3C39CGS6QQG"
@@ -99,7 +100,7 @@ def index():
     combustibles = [
         {'clave': clave, 'nome': nome, 'activo': clave == combustible,
          'url': url_for('index', combustible=clave, **parametros)}
-        for clave, nome, _ in COMBUSTIBLES
+        for clave, nome, *_ in COMBUSTIBLES
     ]
 
     mapa = [
@@ -121,6 +122,7 @@ def index():
         sen_combustible=sen_combustible,
         resumo=resumo(lista),
         actualizado=datos['actualizado'],
+        fonte=datos['fonte'],
         mapa=mapa,
         posicion={'lat': latitude, 'lon': lonxitude} if modo == 'preto' else None,
         radio_km=RADIO_PRETO_KM,
@@ -138,6 +140,9 @@ def erro_datos(_erro):
 
 
 if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+    # Descargamos os datos ao arrancar, sen agardar pola primeira visita
+    inicia_actualizacion()
     if getenv('DEBUG') == 'true':
         app.run(debug=True, host="0.0.0.0")
     else:
