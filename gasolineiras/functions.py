@@ -17,7 +17,10 @@ URLBASE = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/Prec
 URL_XEOPORTAL = 'https://geoportalgasolineras.es/geoportal/rest/busquedaEstaciones'
 ID_GALIZA = '12'
 PROVINCIAS_GALIZA = ['15', '27', '32', '36']
-CACHE_SEGUNDOS = 30 * 60
+# Horas entre descargas (por defecto catro ao día). Os prezos non cambian tan a miúdo
+# e así non se sobrecargan os servizos do Ministerio.
+HORAS_ENTRE_DESCARGAS = float(os.getenv('HORAS_ENTRE_DESCARGAS') or 6)
+CACHE_SEGUNDOS = int(HORAS_ENTRE_DESCARGAS * 3600)
 REINTENTO_SEGUNDOS = 5 * 60
 TIMEOUT_SEGUNDOS = 60
 XEOPORTAL_INTENTOS = 6

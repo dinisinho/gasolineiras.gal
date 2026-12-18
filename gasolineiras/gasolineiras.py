@@ -7,7 +7,7 @@ from os import getenv
 from flask import Flask, render_template, request, url_for
 from waitress import serve
 
-from functions import (COMBUSTIBLE_DEFECTO, COMBUSTIBLES, NOMES_COMBUSTIBLES, ErroDatos,
+from functions import (COMBUSTIBLE_DEFECTO, HORAS_ENTRE_DESCARGAS, COMBUSTIBLES, NOMES_COMBUSTIBLES, ErroDatos,
                        inicia_actualizacion, obter_datos, ordena_por_prezo, preto_de, resumo)
 
 TEXTO_DOAZON_DEFECTO = "Manter esta web ten algún que outro gasto. Se queres e podes, axúdanos a sufragalos."
@@ -26,7 +26,16 @@ def variables_comuns():
         'aviso_doazon': aviso,
         'texto_doazon': (getenv('TEXTO_DOAZON') or TEXTO_DOAZON_DEFECTO),
         'url_doazon': URL_DOAZON,
+        'frecuencia': texto_frecuencia(HORAS_ENTRE_DESCARGAS),
     }
+
+
+def texto_frecuencia(horas):
+    if horas < 1:
+        return f"cada {round(horas * 60)} minutos"
+    if horas == 1:
+        return "cada hora"
+    return f"cada {horas:g} horas".replace('.', ',')
 
 
 @app.template_filter('prezo')

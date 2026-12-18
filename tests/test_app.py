@@ -148,3 +148,10 @@ def test_sen_datos_amosa_erro(monkeypatch):
 
 def test_sobre(cliente):
     assert cliente.get('/sobre/').status_code == 200
+
+
+def test_frecuencia(cliente):
+    assert gasolineiras.texto_frecuencia(6) == 'cada 6 horas'
+    assert gasolineiras.texto_frecuencia(0.5) == 'cada 30 minutos'
+    assert functions.CACHE_SEGUNDOS == 6 * 3600
+    assert 'actualizados cada 6 horas' in cliente.get('/').get_data(as_text=True)
