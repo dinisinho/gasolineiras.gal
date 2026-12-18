@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="gl" class="no-js">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.className = "js";</script>
+  <title>{% block title %}Prezo dos combustíbeis nas gasolineiras galegas{% endblock %} · gasolineiras.gal</title>
+  <meta name="description" content="Consulta o prezo dos combustíbeis nas gasolineiras galegas e atopa a máis barata preto de ti.">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='imaxes/gasolineira3.png') }}">
+
+  <meta property="og:title" content="Prezo dos combustíbeis nas gasolineiras galegas">
+  <meta property="og:url" content="https://www.gasolineiras.gal/">
+  <meta property="og:description" content="Consulta o prezo dos combustíbeis nas gasolineiras galegas">
+  <meta property="og:image" content="{{ url_for('static', filename='imaxes/gasolineira2.png', _external=True) }}">
+  <meta property="og:locale" content="gl_ES">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:image" content="{{ url_for('static', filename='imaxes/gasolineira2.png', _external=True) }}">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilo.css') }}">
+</head>
+<body>
+  <header class="cabeceira">
+    <div class="contedor cabeceira__dentro">
+      <a class="marca" href="{{ url_for('index') }}">
+        <img src="{{ url_for('static', filename='imaxes/gasolineira2.png') }}" alt="" width="40" height="40">
+        <span>gasolineiras<span class="marca__gal">.gal</span></span>
+      </a>
+      <nav class="menu" aria-label="Principal">
+        <a href="{{ url_for('sobre') }}">Sobre</a>
+        <a class="so-escritorio" href="https://github.com/dinisinho/gasolineiras.gal">Código</a>
+        <a class="boton-doar" href="{{ url_doazon }}" target="_blank" rel="noopener">Doar</a>
+      </nav>
+    </div>
+  </header>
+
+  {% block content %}{% endblock %}
+
+  <footer class="pe contedor">
+    <p>Datos do <a href="https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help" rel="noopener" target="_blank">Ministerio para a Transición Ecolóxica e o Reto Demográfico</a>, actualizados cada 30 minutos. Só gasolineiras con venda ao público xeral.</p>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
