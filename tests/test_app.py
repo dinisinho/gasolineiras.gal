@@ -184,3 +184,15 @@ def test_frecuencia(cliente):
     assert gasolineiras.texto_frecuencia(0.5) == 'cada 30 minutos'
     assert functions.CACHE_SEGUNDOS == 6 * 3600
     assert 'actualizados cada 6 horas' in cliente.get('/').get_data(as_text=True)
+
+
+def test_texto_doazon_so_no_aviso(cliente, monkeypatch):
+    monkeypatch.setenv('TEXTO_DOAZON', 'Texto especial do aniversario')
+    monkeypatch.setenv('AVISO_DOAZON', 'false')
+    html = cliente.get('/').get_data(as_text=True)
+    assert 'Texto especial do aniversario' not in html
+    assert gasolineiras.TEXTO_DOAZON_DEFECTO in html
+    monkeypatch.setenv('AVISO_DOAZON', 'true')
+    html = cliente.get('/').get_data(as_text=True)
+    assert 'Texto especial do aniversario' in html
+    assert 'class="aviso"' in html

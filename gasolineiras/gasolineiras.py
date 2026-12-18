@@ -21,10 +21,13 @@ app = Flask(__name__)
 
 @app.context_processor
 def variables_comuns():
-    aviso = getenv('AVISO_DOAZON') == 'true'
+    aviso = (getenv('AVISO_DOAZON') or '').strip().lower() in ('true', '1', 'si', 'sí', 'yes')
     return {
         'aviso_doazon': aviso,
+        # TEXTO_DOAZON só se usa no aviso destacado (AVISO_DOAZON=true);
+        # a caixa discreta do final leva sempre o texto xenérico
         'texto_doazon': (getenv('TEXTO_DOAZON') or TEXTO_DOAZON_DEFECTO),
+        'texto_doazon_defecto': TEXTO_DOAZON_DEFECTO,
         'url_doazon': URL_DOAZON,
         'frecuencia': texto_frecuencia(HORAS_ENTRE_DESCARGAS),
     }

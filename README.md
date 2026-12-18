@@ -16,7 +16,7 @@ Variables de contorno opcionais:
 
 - `DEBUG=true`: servidor de desenvolvemento de Flask (sen el úsase waitress).
 - `AVISO_DOAZON=true`: amosa o aviso de doazóns destacado enriba dos resultados.
-- `TEXTO_DOAZON`: texto do aviso de doazóns.
+- `TEXTO_DOAZON`: texto do aviso destacado de doazóns (só se usa con `AVISO_DOAZON=true`).
 - `HORAS_ENTRE_DESCARGAS`: horas entre descargas dos datos (por defecto 6, é dicir, catro veces ao día).
 
 ### Probas
