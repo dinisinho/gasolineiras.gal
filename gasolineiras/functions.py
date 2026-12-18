@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import logging
 import math
@@ -14,6 +16,7 @@ import requests
 log = logging.getLogger(__name__)
 
 URLBASE = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
+URL_PRECIOSGASOLINA = 'https://preciosgasolina.es/datos/gasolineras-hoy.csv'
 URL_XEOPORTAL = 'https://geoportalgasolineras.es/geoportal/rest/busquedaEstaciones'
 ID_GALIZA = '12'
 PROVINCIAS_GALIZA = ['15', '27', '32', '36']
@@ -31,14 +34,17 @@ CABECEIRAS = {'User-Agent': 'gasolineiras.gal (+https://github.com/dinisinho/gas
 
 FONTE_REST = 'API REST do Ministerio'
 FONTE_XEOPORTAL = 'Xeoportal de gasolineiras do Ministerio'
+FONTE_PRECIOSGASOLINA = 'Gasolina hoy (preciosgasolina.es), con datos do Ministerio. Licenza CC BY 4.0'
+# Ligazóns que hai que amosar xunto á fonte (preciosgasolina.es pídeo na súa licenza)
+URLS_FONTES = {FONTE_PRECIOSGASOLINA: 'https://preciosgasolina.es/datos/'}
 
-# (clave na URL, nome que se amosa, campo da API REST, id do produto no Xeoportal)
+# (clave na URL, nome que se amosa, campo da API REST, id do produto no Xeoportal, columna en preciosgasolina.es)
 COMBUSTIBLES = [
-    ('gasoleo_a', 'Gasóleo A', 'Precio Gasoleo A', 4),
-    ('gasolina_95', 'Gasolina 95', 'Precio Gasolina 95 E5', 1),
-    ('gasolina_98', 'Gasolina 98', 'Precio Gasolina 98 E5', 3),
-    ('gasoleo_premium', 'Gasóleo Premium', 'Precio Gasoleo Premium', 5),
-    ('gasoleo_b', 'Gasóleo B', 'Precio Gasoleo B', 6),
+    ('gasoleo_a', 'Gasóleo A', 'Precio Gasoleo A', 4, 'gasoleo_a_eur_l'),
+    ('gasolina_95', 'Gasolina 95', 'Precio Gasolina 95 E5', 1, 'gasolina_95_eur_l'),
+    ('gasolina_98', 'Gasolina 98', 'Precio Gasolina 98 E5', 3, 'gasolina_98_eur_l'),
+    ('gasoleo_premium', 'Gasóleo Premium', 'Precio Gasoleo Premium', 5, 'gasoleo_premium_eur_l'),
+    ('gasoleo_b', 'Gasóleo B', 'Precio Gasoleo B', 6, 'gasoleo_b_eur_l'),
 ]
 NOMES_COMBUSTIBLES = {c[0]: c[1] for c in COMBUSTIBLES}
 COMBUSTIBLE_DEFECTO = 'gasoleo_a'
@@ -162,7 +168,7 @@ def le_gasolineira(datos):
         return None
     g = _gasolineira(datos.get('IDEESS'), datos.get('Rótulo'), datos.get('Dirección'), datos.get('Localidad'),
                      datos.get('Municipio'), datos.get('Horario'), latitude, lonxitude)
-    g['prezos'] = {clave: _numero(datos.get(campo)) for clave, _, campo, _ in COMBUSTIBLES}
+    g['prezos'] = {clave: _numero(datos.get(campo)) for clave, _, campo, *_ in COMBUSTIBLES}
     return g
 
 
@@ -225,7 +231,7 @@ def _consulta_xeoportal_con_reintentos(id_provincia, id_produto):
 def descarga_xeoportal():
     gasolineiras = {}
     for id_provincia in PROVINCIAS_GALIZA:
-        for clave, _, _, id_produto in COMBUSTIBLES:
+        for clave, _, _, id_produto, _ in COMBUSTIBLES:
             datos = _consulta_xeoportal_con_reintentos(id_provincia, id_produto)
             for item in datos.get('estaciones') or []:
                 e = item.get('estacion') or {}
@@ -248,6 +254,54 @@ def descarga_xeoportal():
     return list(gasolineiras.values()), _agora()
 
 
+# ---------- Fonte 3: datos abertos de preciosgasolina.es (CC BY 4.0) ----------
+
+def _descarga_preciosgasolina():
+    resposta = requests.get(URL_PRECIOSGASOLINA, timeout=TIMEOUT_SEGUNDOS, headers=CABECEIRAS)
+    resposta.raise_for_status()
+    resposta.encoding = 'utf-8'
+    return resposta.text
+
+
+def le_csv_preciosgasolina(texto):
+    """Le o CSV de preciosgasolina.es. Devolve (gasolineiras de Galiza, data de actualización)."""
+    fecha = None
+    linas = []
+    for lina in texto.splitlines():
+        if lina.startswith('#'):
+            m = re.search(r'Actualizado:\s*(\S+)', lina)
+            if m:
+                try:
+                    fecha = datetime.fromisoformat(m.group(1)).astimezone(ZoneInfo('Europe/Madrid'))
+                except ValueError:
+                    pass
+        else:
+            linas.append(lina)
+    gasolineiras = []
+    for r in csv.DictReader(io.StringIO('\n'.join(linas))):
+        if r.get('codigo_ine_provincia') not in PROVINCIAS_GALIZA:
+            continue
+        latitude, lonxitude = _numero(r.get('latitud')), _numero(r.get('longitud'))
+        if not r.get('id_ministerio') or latitude is None or lonxitude is None:
+            continue
+        municipio = r.get('municipio') or ''
+        g = _gasolineira(r['id_ministerio'], '', '', municipio, municipio,
+                         '24 h' if r.get('abierta_24h') == 'si' else '', latitude, lonxitude)
+        # Os nomes e enderezos xa veñen ben escritos: non os pasamos a maiúsculas
+        g['nome'] = (r.get('rotulo') or '').strip()
+        g['enderezo'] = (r.get('direccion') or '').strip()
+        g['prezos'] = {c[0]: _numero(r.get(c[4])) for c in COMBUSTIBLES}
+        if any(p is not None for p in g['prezos'].values()):
+            gasolineiras.append(g)
+    if not gasolineiras:
+        raise ErroDatos('preciosgasolina.es non devolveu gasolineiras de Galiza')
+    return gasolineiras, (fecha.strftime('%d/%m/%Y %H:%M:%S') if fecha else _agora())
+
+
+def descarga_preciosgasolina():
+    return le_csv_preciosgasolina(_descarga_preciosgasolina())
+
+
 # ---------- Caché en memoria e en disco ----------
 
 def _procesa(gasolineiras, fecha, fonte):
@@ -261,6 +315,7 @@ def _procesa(gasolineiras, fecha, fonte):
         'nomes_concellos': concellos,
         'actualizado': formata_data(fecha),
         'fonte': fonte,
+        'url_fonte': URLS_FONTES.get(fonte),
     }
 
 
@@ -289,14 +344,20 @@ def _le_disco():
 
 
 def descarga_datos():
-    """Proba primeiro a API REST e, se falla, o Xeoportal."""
-    try:
-        gasolineiras, fecha = descarga_rest()
-        return gasolineiras, fecha, FONTE_REST
-    except Exception:
-        log.warning("A API REST do Ministerio fallou; probando co Xeoportal", exc_info=True)
-    gasolineiras, fecha = descarga_xeoportal()
-    return gasolineiras, fecha, FONTE_XEOPORTAL
+    """Proba as fontes en orde: API REST, Xeoportal e preciosgasolina.es."""
+    fontes = [
+        (FONTE_REST, descarga_rest),
+        (FONTE_XEOPORTAL, descarga_xeoportal),
+        (FONTE_PRECIOSGASOLINA, descarga_preciosgasolina),
+    ]
+    for i, (fonte, descarga) in enumerate(fontes):
+        try:
+            gasolineiras, fecha = descarga()
+            return gasolineiras, fecha, fonte
+        except Exception:
+            if i == len(fontes) - 1:
+                raise
+            log.warning("Fallou a fonte %s; probando coa seguinte", fonte, exc_info=True)
 
 
 _cache = {'datos': None, 'caduca': 0.0, 'actualizando': False}

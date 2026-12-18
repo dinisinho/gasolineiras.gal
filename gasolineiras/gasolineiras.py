@@ -132,6 +132,7 @@ def index():
         resumo=resumo(lista),
         actualizado=datos['actualizado'],
         fonte=datos['fonte'],
+        url_fonte=datos.get('url_fonte'),
         mapa=mapa,
         posicion={'lat': latitude, 'lon': lonxitude} if modo == 'preto' else None,
         radio_km=RADIO_PRETO_KM,

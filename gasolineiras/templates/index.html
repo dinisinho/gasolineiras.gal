@@ -121,7 +121,7 @@
 </main>
 <script type="application/json" id="datos-mapa">{{ {'gasolineiras': mapa, 'posicion': posicion}|tojson }}</script>
 {% endblock %}
-{% block fonte %}<p>Fonte destes prezos: {{ fonte }}, {{ actualizado }}.</p>{% endblock %}
+{% block fonte %}<p>Fonte destes prezos: {% if url_fonte %}<a href="{{ url_fonte }}" rel="noopener" target="_blank">{{ fonte }}</a>{% else %}{{ fonte }}{% endif %}, {{ actualizado }}.</p>{% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>

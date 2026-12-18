@@ -29,6 +29,7 @@ def datos_exemplo(monkeypatch, tmp_path):
     monkeypatch.setattr(functions.time, 'sleep', lambda _s: None)
     monkeypatch.setattr(functions, '_descarga', lambda: le('datos_exemplo.json'))
     monkeypatch.setattr(functions, '_consulta_xeoportal', falla)
+    monkeypatch.setattr(functions, '_descarga_preciosgasolina', falla)
 
 
 @pytest.fixture
@@ -89,6 +90,34 @@ def test_xeoportal_reintenta_tras_503(monkeypatch):
     datos = functions._actualiza()
     assert datos['fonte'] == functions.FONTE_XEOPORTAL
     assert chamadas['n'] == 40  # 4 provincias x 5 combustibles, cada unha falla unha vez
+
+
+def le_texto(nome):
+    with open(os.path.join(DIR, nome), encoding='utf-8') as f:
+        return f.read()
+
+
+def test_preciosgasolina_se_fallan_as_outras(monkeypatch):
+    monkeypatch.setattr(functions, '_descarga', falla)
+    monkeypatch.setattr(functions, '_descarga_preciosgasolina', lambda: le_texto('preciosgasolina_exemplo.csv'))
+    datos = functions._actualiza()
+    assert datos['fonte'] == functions.FONTE_PRECIOSGASOLINA
+    assert datos['url_fonte'] == 'https://preciosgasolina.es/datos/'
+    assert datos['actualizado'] == '18/12/2026 ás 08:10'
+    assert len(datos['gasolineiras']) == 3  # só as de Galiza
+    g = datos['gasolineiras'][0]
+    assert g['nome'] == 'Gv Oil' and g['concello'] == 'Teo' and g['id_concello'] == 'teo'
+    assert g['enderezo'] == 'Carretera C-541 km. 6'
+    assert g['prezos']['gasoleo_a'] == 1.429
+
+
+def test_pe_con_ligazon_a_preciosgasolina(monkeypatch):
+    monkeypatch.setattr(functions, '_descarga', falla)
+    monkeypatch.setattr(functions, '_descarga_preciosgasolina', lambda: le_texto('preciosgasolina_exemplo.csv'))
+    functions._actualiza()
+    html = gasolineiras.app.test_client().get('/').get_data(as_text=True)
+    assert '<a href="https://preciosgasolina.es/datos/"' in html
+    assert 'Gasolina hoy (preciosgasolina.es)' in html
 
 
 def test_usa_a_cache_do_disco_se_fallan_todas_as_fontes(monkeypatch):
