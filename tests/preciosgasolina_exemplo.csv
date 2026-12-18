@@ -1,0 +1,7 @@
+# Gasolineras de venta al público de España con sus precios de hoy (euros con impuestos).
+# Fuente: Gasolina hoy (preciosgasolina.es), con datos del Ministerio para la Transición Ecológica y el Reto Demográfico (Geoportal de Gasolineras). Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/deed.es · Actualizado: 2026-12-18T07:10:00.246245+00:00
+id_ministerio,rotulo,marca,direccion,municipio,provincia,codigo_ine_provincia,comunidad,latitud,longitud,gasolina_95_eur_l,gasolina_98_eur_l,gasoleo_a_eur_l,gasoleo_premium_eur_l,glp_eur_l,gnc_eur_kg,abierta_24h,ficha,adblue_eur_l,gasoleo_b_eur_l,hvo_eur_l,gnl_eur_kg,gasolina_95_e10_eur_l,gasolina_98_e10_eur_l
+1,Euskoil-Star Petroleum,,"Ctra.foral Bi-633 km 32,3",Abadiño,Bizkaia,48,País Vasco,43.170560,-2.597560,1.349,1.529,1.609,1.669,,,no,https://preciosgasolina.es/gasolineras/euskoil-star-petroleum-abadino-1/,,,,,,
+249,Gv Oil,,Carretera C-541 km. 6,Teo,A Coruña,15,Galicia,42.811140,-8.545360,1.299,1.469,1.429,1.509,,,no,https://preciosgasolina.es/gasolineras/gv-oil-teo-249/,,,,,,
+251,Eroski Infanta Elena,eroski,"Avenida Infanta Elena, s/n",Lugo,Lugo,27,Galicia,43.036670,-7.567860,1.369,,1.614,,,,no,https://preciosgasolina.es/gasolineras/eroski-infanta-elena-lugo-251/,,,,,,
+252,Carbugal Santa Cruz,,Avda. Che Guevara 166,Oleiros,A Coruña,15,Galicia,43.341830,-8.345580,1.199,1.559,1.459,1.499,,,no,https://preciosgasolina.es/gasolineras/carbugal-santa-cruz-oleiros-252/,0.799,,,,,
