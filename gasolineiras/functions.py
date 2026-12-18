@@ -459,6 +459,8 @@ def resumo(lista):
     return {
         'minimo': minimo,
         'media': sum(prezos) / len(prezos),
+        'maximo': maximo,
+        # Aforro ao encher 50 l aquí en lugar de na gasolineira máis cara
         'aforro_50': (maximo - minimo) * 50,
         'mais_barata': lista[0],
     }

@@ -196,3 +196,10 @@ def test_texto_doazon_so_no_aviso(cliente, monkeypatch):
     html = cliente.get('/').get_data(as_text=True)
     assert 'Texto especial do aniversario' in html
     assert 'class="aviso"' in html
+
+
+def test_aforro_fronte_a_mais_cara(cliente):
+    # Gasóleo A en Lugo: máis barata 1,349 e máis cara 1,479 -> (1,479 - 1,349) x 50 = 6,50 €
+    html = cliente.get('/?c=lugo').get_data(as_text=True)
+    assert 'aforras <strong class="resumo__aforro num">6,50 €</strong> fronte á máis cara' in html
+    assert '1,479</span> €/l)' in html
