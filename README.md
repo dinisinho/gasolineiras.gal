@@ -1,10 +1,31 @@
 # gasolineiras.gal
-Web feita con Flask que mostra datos dos prezos dos combustíbeis nas gasolineiras galegas..
+Web feita con Flask que mostra os prezos dos combustíbeis nas gasolineiras galegas e axuda a atopar a máis barata, por concellos ou preto de onde estás.
 
-### Requirimentos:
+### Requirimentos
 
-[requirimentos.txt](requirimentos.txt)
+[requirements.txt](requirements.txt)
 
-### API Rest do Ministerio para a Transición Ecolóxica e o Reto Demográfico
-Utiliza a API do ministerio para obter os datos. https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help
+### Executar en local
 
+```
+pip install -r requirements.txt
+DEBUG=true python gasolineiras/gasolineiras.py
+```
+
+Variables de contorno opcionais:
+
+- `DEBUG=true`: servidor de desenvolvemento de Flask (sen el úsase waitress).
+- `AVISO_DOAZON=true`: amosa o aviso de doazóns destacado enriba dos resultados.
+- `TEXTO_DOAZON`: texto do aviso de doazóns.
+
+### Probas
+
+```
+pip install pytest
+python -m pytest tests
+```
+
+### API REST do Ministerio para a Transición Ecolóxica e o Reto Demográfico
+Utiliza a API do ministerio para obter os datos. Descárganse unha vez todas as gasolineiras de Galiza e gárdanse en memoria 30 minutos. https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help
+
+O mapa usa [Leaflet](https://leafletjs.com/) e as teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright).

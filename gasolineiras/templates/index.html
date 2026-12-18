@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ nome_combustible }} {{ lugar }}{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='leaflet/leaflet.css') }}">
+{% endblock %}
+{% block content %}
+<main class="contedor principal" id="principal" data-vista="lista">
+  <section class="panel" aria-labelledby="titulo">
+    <h1 id="titulo">Onde botar máis barato?</h1>
+
+    {% if aviso_doazon %}
+    <div class="aviso" role="note">
+      <p>{{ texto_doazon }}</p>
+      <a class="boton-doar" href="{{ url_doazon }}" target="_blank" rel="noopener">Doar</a>
+    </div>
+    {% endif %}
+
+    <form class="busca" id="busca" action="{{ url_for('index') }}" method="get">
+      <input type="hidden" name="combustible" value="{{ combustible }}">
+      <div class="campo">
+        <label for="concellos">Concello</label>
+        <select class="busca__nativo" id="concellos" name="c" multiple size="6">
+          {% for id, nome in concellos %}
+          <option value="{{ id }}"{% if id in seleccionados %} selected{% endif %}>{{ nome }}</option>
+          {% endfor %}
+        </select>
+        <button class="boton boton--primario busca__enviar" type="submit">Buscar</button>
+      </div>
+      <button class="boton boton--secundario" type="button" id="preto" hidden>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        Preto de min
+      </button>
+      <p class="busca__estado" id="estado-posicion" role="status"></p>
+    </form>
+
+    <nav class="combustibles" aria-label="Combustible">
+      {% for c in combustibles %}
+      <a class="chip{% if c.activo %} chip--activo{% endif %}" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nome }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if resumo %}
+    <section class="resumo" aria-label="Resumo">
+      <div class="resumo__cabeceira">
+        <span>{{ nome_combustible }} máis barato {{ lugar }}</span>
+        <span>{{ actualizado }}</span>
+      </div>
+      <p class="resumo__prezo"><span class="num">{{ resumo.minimo|prezo }}</span> <span class="resumo__unidade">€/l</span></p>
+      <p class="resumo__texto">en <strong>{{ resumo.mais_barata.nome }}</strong> ({{ resumo.mais_barata.localidade }}).
+        {% if gasolineiras|length > 1 %}A media é <span class="num">{{ resumo.media|prezo }}</span> €/l{% if resumo.aforro_50 >= 0.01 %}: enchendo 50 l aforras ata <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong>{% endif %}.{% endif %}</p>
+    </section>
+    {% endif %}
+
+    <div class="barra">
+      <p class="barra__conta">
+        {% if modo == 'galiza' %}
+        As <strong>{{ gasolineiras|length }}</strong> máis baratas de Galiza
+        {% elif modo == 'preto' %}
+        <strong>{{ gasolineiras|length }}</strong> a menos de {{ radio_km }} km, de máis barata a máis cara
+        {% else %}
+        <strong>{{ gasolineiras|length }}</strong> gasolineiras, de máis barata a máis cara
+        {% endif %}
+      </p>
+      <div class="barra__accions">
+        <button class="ligazon-boton" type="button" id="compartir" hidden>Compartir</button>
+        <div class="vista" role="group" aria-label="Vista">
+          <button type="button" data-vista="lista" aria-pressed="true">Lista</button>
+          <button type="button" data-vista="mapa" aria-pressed="false">Mapa</button>
+        </div>
+      </div>
+    </div>
+
+    {% if gasolineiras %}
+    <ol class="lista" id="lista">
+      {% for g in gasolineiras %}
+      <li class="tarxeta{% if loop.first %} tarxeta--barata{% endif %}" id="g-{{ loop.index }}">
+        <div class="tarxeta__corpo">
+          <span class="tarxeta__posicion num" aria-hidden="true">{{ loop.index }}</span>
+          <div class="tarxeta__info">
+            {% if loop.first %}<span class="etiqueta">Máis barata</span>{% endif %}
+            <h2 class="tarxeta__nome">{{ g.nome }}</h2>
+            <p class="tarxeta__enderezo">{{ g.enderezo }}</p>
+            <p class="tarxeta__lugar">{% if g.km is defined %}{{ g.km|km }} km · {% endif %}{{ g.localidade }}{% if g.localidade|lower != g.concello|lower %} ({{ g.concello }}){% endif %}</p>
+          </div>
+          <div class="tarxeta__prezo">
+            <span class="prezo num">{{ g.prezo|prezo }}</span>
+            <span class="diferenza num">{% if loop.first %}a máis barata{% else %}+{{ ('%.1f'|format((g.prezo - resumo.minimo) * 100))|replace('.', ',') }} cént.{% endif %}</span>
+          </div>
+        </div>
+        <div class="tarxeta__pe">
+          <span class="tarxeta__horario">{{ g.horario }}</span>
+          <a class="como-chegar" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ g.latitude }},{{ g.lonxitude }}" target="_blank" rel="noopener">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>
+            Como chegar
+          </a>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="baleiro">
+      {% if modo == 'preto' %}Non atopamos gasolineiras que vendan {{ nome_combustible }} a menos de {{ radio_km }} km.{% else %}Non atopamos gasolineiras que vendan {{ nome_combustible }} {{ lugar }}.{% endif %}
+    </p>
+    {% endif %}
+
+    {% if sen_combustible %}
+    <p class="nota">{{ sen_combustible }} {% if sen_combustible == 1 %}gasolineira non vende{% else %}gasolineiras non venden{% endif %} {{ nome_combustible }} e non {% if sen_combustible == 1 %}aparece{% else %}aparecen{% endif %} na lista.</p>
+    {% endif %}
+
+    {% if not aviso_doazon %}
+    <div class="doazon">
+      <p>{{ texto_doazon }}</p>
+      <a class="boton-doar" href="{{ url_doazon }}" target="_blank" rel="noopener">Doar</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="mapa-caixa" aria-label="Mapa">
+    <div id="mapa" class="mapa"></div>
+  </section>
+</main>
+<script type="application/json" id="datos-mapa">{{ {'gasolineiras': mapa, 'posicion': posicion}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}

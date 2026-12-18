@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Non hai datos agora mesmo{% endblock %}
+{% block content %}
+<main class="contedor texto">
+  <h1>Non podemos amosar os prezos agora mesmo</h1>
+  <p class="texto__entrada">O servizo do Ministerio que nos dá os datos non responde. Volve tentalo nuns minutos.</p>
+  <p><a class="boton boton--primario" href="{{ url_for('index') }}">Tentar de novo</a></p>
+</main>
+{% endblock %}
