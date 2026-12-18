@@ -47,7 +47,7 @@
       </div>
       <p class="resumo__prezo"><span class="num">{{ resumo.minimo|prezo }}</span> <span class="resumo__unidade">€/l</span></p>
       <p class="resumo__texto">en <strong>{{ resumo.mais_barata.nome }}</strong> ({{ resumo.mais_barata.localidade }}).
-        {% if gasolineiras|length > 1 %}A media é <span class="num">{{ resumo.media|prezo }}</span> €/l{% if resumo.aforro_50 >= 0.01 %}: enchendo 50 l aforras ata <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong>{% endif %}.{% endif %}</p>
+        {% if gasolineiras|length > 1 %}A media é <span class="num">{{ resumo.media|prezo }}</span> €/l.{% if resumo.aforro_50 >= 0.01 %} Enchendo 50 l aquí aforras <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong> fronte á máis cara (<span class="num">{{ resumo.maximo|prezo }}</span> €/l).{% endif %}{% endif %}</p>
     </section>
     {% endif %}
 
