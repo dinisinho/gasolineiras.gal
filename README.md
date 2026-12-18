@@ -26,6 +26,6 @@ python -m pytest tests
 ```
 
 ### API REST do Ministerio para a Transición Ecolóxica e o Reto Demográfico
-Utiliza a API do ministerio para obter os datos. Descárganse unha vez todas as gasolineiras de Galiza e gárdanse en memoria 30 minutos. https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help
+Utiliza a API do ministerio para obter os datos. Descárganse unha vez todas as gasolineiras de Galiza cada 30 minutos, nun fío á parte. Se a API REST falla, úsase a API interna do [Xeoportal de gasolineiras](https://geoportalgasolineras.es/) (por provincia e combustible). A última descarga boa gárdase en `datos/cache.json` (ou no ficheiro que indique `FICHEIRO_CACHE`), así que a web segue amosando prezos aínda que fallen as dúas fontes. https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help
 
 O mapa usa [Leaflet](https://leafletjs.com/) e as teselas de [OpenStreetMap](https://www.openstreetmap.org/copyright).

@@ -3,6 +3,7 @@ import os
 import sys
 
 import pytest
+import requests
 
 DIR = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(DIR, '..', 'gasolineiras'))
@@ -11,16 +12,28 @@ import functions  # noqa: E402
 import gasolineiras  # noqa: E402
 
 
+def le(nome):
+    with open(os.path.join(DIR, nome), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def falla(*_args, **_kwargs):
+    raise requests.ConnectionError('sen rede')
+
+
 @pytest.fixture(autouse=True)
-def datos_exemplo(monkeypatch):
-    with open(os.path.join(DIR, 'datos_exemplo.json'), encoding='utf-8') as f:
-        datos = json.load(f)
-    monkeypatch.setattr(functions, '_descarga', lambda: datos)
-    monkeypatch.setattr(functions, '_cache', {'datos': None, 'caduca': 0.0})
+def datos_exemplo(monkeypatch, tmp_path):
+    monkeypatch.setattr(functions, 'FICHEIRO_CACHE', str(tmp_path / 'cache.json'))
+    monkeypatch.setattr(functions, '_cache', {'datos': None, 'caduca': 0.0, 'actualizando': False})
+    monkeypatch.setattr(functions, 'XEOPORTAL_ESPERA', 0)
+    monkeypatch.setattr(functions.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr(functions, '_descarga', lambda: le('datos_exemplo.json'))
+    monkeypatch.setattr(functions, '_consulta_xeoportal', falla)
 
 
 @pytest.fixture
 def cliente():
+    functions._actualiza()
     gasolineiras.app.config['TESTING'] = True
     return gasolineiras.app.test_client()
 
@@ -30,21 +43,60 @@ def test_formato_textos():
     assert functions.capitaliza(functions.galeguiza('CALLE RONDA DE LA MURALLA, 45')) == 'Rúa Ronda da Muralla, 45'
     assert functions.capitaliza('CARRETERA N-540 KM 2') == 'Carretera N-540 km 2'
     assert functions.formata_data('18/12/2026 16:20:45') == '18/12/2026 ás 16:20'
+    assert functions.slug('Santiago de Compostela') == 'santiago-de-compostela'
+    assert functions.slug('A Coruña') == 'a-coruna'
 
 
 def test_so_venda_ao_publico():
-    datos = functions.obter_datos()
+    datos = functions._actualiza()
     ids = {g['id'] for g in datos['gasolineiras']}
     assert '9' not in ids  # venda restrinxida
     assert [nome for _, nome in datos['concellos']] == ['A Coruña', 'Lugo', 'Santiago de Compostela']
+    assert datos['fonte'] == functions.FONTE_REST
 
 
 def test_ordena_e_descarta_sen_combustible():
-    datos = functions.obter_datos()
-    lugo = [g for g in datos['gasolineiras'] if g['id_concello'] == '5000']
+    datos = functions._actualiza()
+    lugo = [g for g in datos['gasolineiras'] if g['id_concello'] == 'lugo']
     lista, sen = functions.ordena_por_prezo(lugo, 'gasolina_98')
     assert [g['prezo'] for g in lista] == sorted(g['prezo'] for g in lista)
     assert sen == 3
+
+
+def test_xeoportal_se_falla_a_api_rest(monkeypatch):
+    monkeypatch.setattr(functions, '_descarga', falla)
+    monkeypatch.setattr(functions, '_consulta_xeoportal', lambda _p, _c: le('xeoportal_exemplo.json'))
+    datos = functions._actualiza()
+    assert datos['fonte'] == functions.FONTE_XEOPORTAL
+    assert len(datos['gasolineiras']) == 3
+    g = datos['gasolineiras'][0]
+    assert g['nome'] == 'Confort Auto'
+    assert g['concello'] == 'Lugo' and g['id_concello'] == 'lugo'
+    assert g['prezos']['gasoleo_a'] == 1.589
+    assert g['latitude'] == pytest.approx(43.045472)
+
+
+def test_xeoportal_reintenta_tras_503(monkeypatch):
+    monkeypatch.setattr(functions, '_descarga', falla)
+    chamadas = {'n': 0}
+
+    def a_veces(_p, _c):
+        chamadas['n'] += 1
+        if chamadas['n'] % 2:
+            raise requests.HTTPError('503')
+        return le('xeoportal_exemplo.json')
+    monkeypatch.setattr(functions, '_consulta_xeoportal', a_veces)
+    datos = functions._actualiza()
+    assert datos['fonte'] == functions.FONTE_XEOPORTAL
+    assert chamadas['n'] == 40  # 4 provincias x 5 combustibles, cada unha falla unha vez
+
+
+def test_usa_a_cache_do_disco_se_fallan_todas_as_fontes(monkeypatch):
+    functions._actualiza()
+    monkeypatch.setattr(functions, '_cache', {'datos': None, 'caduca': 0.0, 'actualizando': False})
+    monkeypatch.setattr(functions, '_descarga', falla)
+    datos = functions.obter_datos()
+    assert len(datos['gasolineiras']) == 11
 
 
 def test_portada(cliente):
@@ -54,10 +106,11 @@ def test_portada(cliente):
     assert 'lang="gl"' in html
     assert 'en toda Galiza' in html
     assert 'Plenoil' in html
+    assert 'Fonte destes prezos: API REST do Ministerio' in html
 
 
 def test_busca_por_concello(cliente):
-    r = cliente.get('/?c=5000&combustible=gasolina_98')
+    r = cliente.get('/?c=lugo&combustible=gasolina_98')
     html = r.get_data(as_text=True)
     assert r.status_code == 200
     assert 'Gasolina 98 máis barato en Lugo' in html
@@ -67,7 +120,7 @@ def test_busca_por_concello(cliente):
 
 
 def test_varios_concellos(cliente):
-    html = cliente.get('/?c=5000&c=5002').get_data(as_text=True)
+    html = cliente.get('/?c=lugo&c=santiago-de-compostela').get_data(as_text=True)
     assert 'en Lugo e Santiago de Compostela' in html
 
 
@@ -84,13 +137,13 @@ def test_parametros_incorrectos(cliente):
     assert 'en toda Galiza' in r.get_data(as_text=True)
 
 
-def test_erro_api(cliente, monkeypatch):
-    def falla():
-        raise RuntimeError('sen rede')
+def test_sen_datos_amosa_erro(monkeypatch):
     monkeypatch.setattr(functions, '_descarga', falla)
-    r = cliente.get('/')
+    monkeypatch.setattr(functions, 'inicia_actualizacion', lambda: True)
+    gasolineiras.app.config['TESTING'] = True
+    r = gasolineiras.app.test_client().get('/')
     assert r.status_code == 503
-    assert 'non responde' in r.get_data(as_text=True)
+    assert 'Volve tentalo' in r.get_data(as_text=True)
 
 
 def test_sobre(cliente):

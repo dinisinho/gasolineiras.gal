@@ -1,29 +1,43 @@
+import json
 import logging
 import math
+import os
 import re
 import threading
 import time
 import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 
 log = logging.getLogger(__name__)
 
 URLBASE = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
+URL_XEOPORTAL = 'https://geoportalgasolineras.es/geoportal/rest/busquedaEstaciones'
 ID_GALIZA = '12'
+PROVINCIAS_GALIZA = ['15', '27', '32', '36']
 CACHE_SEGUNDOS = 30 * 60
-REINTENTO_SEGUNDOS = 2 * 60
-TIMEOUT_SEGUNDOS = 30
+REINTENTO_SEGUNDOS = 5 * 60
+TIMEOUT_SEGUNDOS = 60
+XEOPORTAL_INTENTOS = 6
+XEOPORTAL_ESPERA = 10
+FICHEIRO_CACHE = os.getenv('FICHEIRO_CACHE') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'datos', 'cache.json')
+CABECEIRAS = {'User-Agent': 'gasolineiras.gal (+https://github.com/dinisinho/gasolineiras.gal)'}
 
-# (clave na URL, nome que se amosa, campo da API)
+FONTE_REST = 'API REST do Ministerio'
+FONTE_XEOPORTAL = 'Xeoportal de gasolineiras do Ministerio'
+
+# (clave na URL, nome que se amosa, campo da API REST, id do produto no Xeoportal)
 COMBUSTIBLES = [
-    ('gasoleo_a', 'Gasóleo A', 'Precio Gasoleo A'),
-    ('gasolina_95', 'Gasolina 95', 'Precio Gasolina 95 E5'),
-    ('gasolina_98', 'Gasolina 98', 'Precio Gasolina 98 E5'),
-    ('gasoleo_premium', 'Gasóleo Premium', 'Precio Gasoleo Premium'),
-    ('gasoleo_b', 'Gasóleo B', 'Precio Gasoleo B'),
+    ('gasoleo_a', 'Gasóleo A', 'Precio Gasoleo A', 4),
+    ('gasolina_95', 'Gasolina 95', 'Precio Gasolina 95 E5', 1),
+    ('gasolina_98', 'Gasolina 98', 'Precio Gasolina 98 E5', 3),
+    ('gasoleo_premium', 'Gasóleo Premium', 'Precio Gasoleo Premium', 5),
+    ('gasoleo_b', 'Gasóleo B', 'Precio Gasoleo B', 6),
 ]
-NOMES_COMBUSTIBLES = {clave: nome for clave, nome, _ in COMBUSTIBLES}
+NOMES_COMBUSTIBLES = {c[0]: c[1] for c in COMBUSTIBLES}
 COMBUSTIBLE_DEFECTO = 'gasoleo_a'
 
 PALABRAS_MINUSCULAS = {'a', 'o', 'as', 'os', 'e', 'de', 'do', 'da', 'dos', 'das', 'en', 'no', 'na', 'nos', 'nas', 'km', 'y', 'del', 'la', 'el', 'los', 'las'}
@@ -101,7 +115,16 @@ def chave_orde(texto):
     return re.sub(r'^(a|o|as|os) ', '', sen_tiles)
 
 
+def slug(texto):
+    """'A Coruña' -> 'a-coruna'. Úsase como identificador do concello nas URL."""
+    sen_tiles = unicodedata.normalize('NFD', texto.lower())
+    sen_tiles = ''.join(c for c in sen_tiles if unicodedata.category(c) != 'Mn')
+    return re.sub(r'[^a-z0-9]+', '-', sen_tiles).strip('-')
+
+
 def _numero(valor):
+    if isinstance(valor, (int, float)):
+        return float(valor)
     valor = (valor or '').strip().replace(',', '.')
     try:
         return float(valor)
@@ -109,48 +132,35 @@ def _numero(valor):
         return None
 
 
+def _gasolineira(id_, rotulo, direccion, localidade, municipio, horario, latitude, lonxitude):
+    rotulo = (rotulo or '').strip()
+    concello = nome_concello(municipio or '')
+    return {
+        'id': str(id_),
+        'nome': capitaliza(rotulo) if rotulo.isupper() and len(rotulo) > 3 else rotulo,
+        'enderezo': capitaliza(galeguiza((direccion or '').upper())),
+        'localidade': capitaliza(galeguiza((localidade or '').strip().upper())),
+        'id_concello': slug(concello),
+        'concello': concello,
+        'horario': (horario or '').strip(),
+        'latitude': latitude,
+        'lonxitude': lonxitude,
+        'prezos': {c[0]: None for c in COMBUSTIBLES},
+    }
+
+
 def le_gasolineira(datos):
-    """Converte un rexistro da API nun dicionario propio. Devolve None se non vende ao público."""
+    """Converte un rexistro da API REST nun dicionario propio. Devolve None se non vende ao público."""
     if (datos.get('Tipo Venta') or '').upper() != 'P':
         return None
     latitude = _numero(datos.get('Latitud'))
     lonxitude = _numero(datos.get('Longitud (WGS84)'))
     if latitude is None or lonxitude is None:
         return None
-    rotulo = (datos.get('Rótulo') or '').strip()
-    return {
-        'id': datos.get('IDEESS'),
-        'nome': capitaliza(rotulo) if rotulo.isupper() and len(rotulo) > 3 else rotulo,
-        'enderezo': capitaliza(galeguiza((datos.get('Dirección') or '').upper())),
-        'localidade': capitaliza(galeguiza((datos.get('Localidad') or '').upper())),
-        'id_concello': datos.get('IDMunicipio'),
-        'concello': nome_concello(datos.get('Municipio') or ''),
-        'horario': (datos.get('Horario') or '').strip(),
-        'latitude': latitude,
-        'lonxitude': lonxitude,
-        'prezos': {clave: _numero(datos.get(campo)) for clave, _, campo in COMBUSTIBLES},
-    }
-
-
-def _descarga():
-    url = f"{URLBASE}/EstacionesTerrestres/FiltroCCAA/{ID_GALIZA}"
-    resposta = requests.get(url, timeout=TIMEOUT_SEGUNDOS, headers={'Accept': 'application/json'})
-    resposta.raise_for_status()
-    return resposta.json()
-
-
-def _procesa(datos):
-    gasolineiras = [g for g in (le_gasolineira(d) for d in datos.get('ListaEESSPrecio', [])) if g]
-    concellos = {}
-    for g in gasolineiras:
-        concellos.setdefault(g['id_concello'], g['concello'])
-    lista_concellos = sorted(concellos.items(), key=lambda c: chave_orde(c[1]))
-    return {
-        'gasolineiras': gasolineiras,
-        'concellos': lista_concellos,
-        'nomes_concellos': concellos,
-        'actualizado': formata_data(datos.get('Fecha', '')),
-    }
+    g = _gasolineira(datos.get('IDEESS'), datos.get('Rótulo'), datos.get('Dirección'), datos.get('Localidad'),
+                     datos.get('Municipio'), datos.get('Horario'), latitude, lonxitude)
+    g['prezos'] = {clave: _numero(datos.get(campo)) for clave, _, campo, _ in COMBUSTIBLES}
+    return g
 
 
 def formata_data(fecha):
@@ -161,26 +171,191 @@ def formata_data(fecha):
     return f"{m.group(1)} ás {int(m.group(2)):02d}:{m.group(3)}"
 
 
-_cache = {'datos': None, 'caduca': 0.0}
+def _agora():
+    return datetime.now(ZoneInfo('Europe/Madrid')).strftime('%d/%m/%Y %H:%M:%S')
+
+
+# ---------- Fonte 1: API REST do Ministerio ----------
+
+def _descarga():
+    url = f"{URLBASE}/EstacionesTerrestres/FiltroCCAA/{ID_GALIZA}"
+    resposta = requests.get(url, timeout=TIMEOUT_SEGUNDOS, headers={**CABECEIRAS, 'Accept': 'application/json'})
+    resposta.raise_for_status()
+    return resposta.json()
+
+
+def descarga_rest():
+    datos = _descarga()
+    gasolineiras = [g for g in (le_gasolineira(d) for d in datos.get('ListaEESSPrecio', [])) if g]
+    if not gasolineiras:
+        raise ErroDatos('A API REST non devolveu gasolineiras')
+    return gasolineiras, datos.get('Fecha') or _agora()
+
+
+# ---------- Fonte 2: Xeoportal (por provincia e combustible) ----------
+
+def _consulta_xeoportal(id_provincia, id_produto):
+    filtro = {
+        'tipoEstacion': 'EESS', 'idProvincia': id_provincia, 'idMunicipio': None, 'idProducto': id_produto,
+        'rotulo': '', 'eessEconomicas': False, 'conPlanesDescuento': False, 'horarioInicial': '',
+        'horarioFinal': '', 'calle': '', 'numero': '', 'codPostal': '', 'tipoVenta': None,
+        'tipoServicio': None, 'idOperador': None, 'nombrePlan': '', 'idTipoDestinatario': None,
+        'x0': '', 'y0': '', 'x1': '', 'y1': '',
+    }
+    resposta = requests.post(URL_XEOPORTAL, json=filtro, timeout=TIMEOUT_SEGUNDOS,
+                             headers={**CABECEIRAS, 'Accept': 'application/json'})
+    resposta.raise_for_status()
+    return resposta.json()
+
+
+def _consulta_xeoportal_con_reintentos(id_provincia, id_produto):
+    # O Xeoportal responde 503 a miúdo se se lle fan varias peticións seguidas
+    for intento in range(1, XEOPORTAL_INTENTOS + 1):
+        try:
+            return _consulta_xeoportal(id_provincia, id_produto)
+        except (requests.RequestException, ValueError):
+            if intento == XEOPORTAL_INTENTOS:
+                raise
+            time.sleep(XEOPORTAL_ESPERA * intento)
+
+
+def descarga_xeoportal():
+    gasolineiras = {}
+    for id_provincia in PROVINCIAS_GALIZA:
+        for clave, _, _, id_produto in COMBUSTIBLES:
+            datos = _consulta_xeoportal_con_reintentos(id_provincia, id_produto)
+            for item in datos.get('estaciones') or []:
+                e = item.get('estacion') or {}
+                prezo = _numero(item.get('precio'))
+                if (e.get('tipoVenta') or '').upper() != 'P' or prezo is None:
+                    continue
+                latitude = _numero(e.get('coordenadaY_dec'))
+                lonxitude = _numero(e.get('coordenadaX_dec'))
+                if e.get('id') is None or latitude is None or lonxitude is None:
+                    continue
+                g = gasolineiras.get(str(e['id']))
+                if g is None:
+                    g = _gasolineira(e['id'], e.get('rotulo'), e.get('direccion'), e.get('localidad'),
+                                     e.get('municipio'), e.get('horario'), latitude, lonxitude)
+                    gasolineiras[g['id']] = g
+                g['prezos'][clave] = prezo
+            time.sleep(1)
+    if not gasolineiras:
+        raise ErroDatos('O Xeoportal non devolveu gasolineiras')
+    return list(gasolineiras.values()), _agora()
+
+
+# ---------- Caché en memoria e en disco ----------
+
+def _procesa(gasolineiras, fecha, fonte):
+    concellos = {}
+    for g in gasolineiras:
+        concellos.setdefault(g['id_concello'], g['concello'])
+    lista_concellos = sorted(concellos.items(), key=lambda c: chave_orde(c[1]))
+    return {
+        'gasolineiras': gasolineiras,
+        'concellos': lista_concellos,
+        'nomes_concellos': concellos,
+        'actualizado': formata_data(fecha),
+        'fonte': fonte,
+    }
+
+
+def _garda_disco(gasolineiras, fecha, fonte, descargado):
+    try:
+        os.makedirs(os.path.dirname(FICHEIRO_CACHE), exist_ok=True)
+        temporal = FICHEIRO_CACHE + '.tmp'
+        with open(temporal, 'w', encoding='utf-8') as f:
+            json.dump({'gasolineiras': gasolineiras, 'fecha': fecha, 'fonte': fonte,
+                       'descargado': descargado}, f, ensure_ascii=False)
+        os.replace(temporal, FICHEIRO_CACHE)
+    except OSError:
+        log.exception("Non se puido gardar a caché en %s", FICHEIRO_CACHE)
+
+
+def _le_disco():
+    try:
+        with open(FICHEIRO_CACHE, encoding='utf-8') as f:
+            d = json.load(f)
+        return _procesa(d['gasolineiras'], d['fecha'], d['fonte']), float(d['descargado'])
+    except FileNotFoundError:
+        return None, 0.0
+    except (OSError, ValueError, KeyError, TypeError):
+        log.exception("A caché en disco non se puido ler")
+        return None, 0.0
+
+
+def descarga_datos():
+    """Proba primeiro a API REST e, se falla, o Xeoportal."""
+    try:
+        gasolineiras, fecha = descarga_rest()
+        return gasolineiras, fecha, FONTE_REST
+    except Exception:
+        log.warning("A API REST do Ministerio fallou; probando co Xeoportal", exc_info=True)
+    gasolineiras, fecha = descarga_xeoportal()
+    return gasolineiras, fecha, FONTE_XEOPORTAL
+
+
+_cache = {'datos': None, 'caduca': 0.0, 'actualizando': False}
 _bloqueo = threading.Lock()
 
 
-def obter_datos():
-    """Devolve os datos de todas as gasolineiras galegas, gardados en caché uns minutos."""
+def _actualiza():
+    """Descarga os datos e gárdaos. Devolve os datos novos ou lanza ErroDatos."""
+    try:
+        gasolineiras, fecha, fonte = descarga_datos()
+    except Exception as erro:
+        log.exception("Non se puideron descargar os datos de ningunha fonte")
+        with _bloqueo:
+            _cache['caduca'] = time.time() + REINTENTO_SEGUNDOS
+            _cache['actualizando'] = False
+        raise ErroDatos() from erro
+    agora = time.time()
+    _garda_disco(gasolineiras, fecha, fonte, agora)
+    datos = _procesa(gasolineiras, fecha, fonte)
     with _bloqueo:
-        agora = time.monotonic()
-        if _cache['datos'] is not None and agora < _cache['caduca']:
-            return _cache['datos']
-        try:
-            _cache['datos'] = _procesa(_descarga())
-            _cache['caduca'] = agora + CACHE_SEGUNDOS
-        except Exception:
-            log.exception("Non se puideron descargar os datos do Ministerio")
-            if _cache['datos'] is None:
-                raise ErroDatos()
-            # Mantemos os datos vellos e volvemos tentalo axiña
-            _cache['caduca'] = agora + REINTENTO_SEGUNDOS
-        return _cache['datos']
+        _cache['datos'] = datos
+        _cache['caduca'] = agora + CACHE_SEGUNDOS
+        _cache['actualizando'] = False
+    log.info("Datos actualizados desde %s: %d gasolineiras", fonte, len(gasolineiras))
+    return datos
+
+
+def _actualiza_en_segundo_plano():
+    try:
+        _actualiza()
+    except ErroDatos:
+        pass
+
+
+def inicia_actualizacion():
+    """Lanza unha descarga nun fío á parte se non hai outra en marcha. Devolve True se a lanzou."""
+    with _bloqueo:
+        if _cache['actualizando']:
+            return False
+        _cache['actualizando'] = True
+    threading.Thread(target=_actualiza_en_segundo_plano, daemon=True).start()
+    return True
+
+
+def obter_datos():
+    """Devolve os datos de todas as gasolineiras galegas.
+
+    As descargas fanse sempre nun fío á parte, porque o Xeoportal pode tardar minutos.
+    Se os datos caducaron, devólvense igualmente mentres se actualizan. Se aínda non hai
+    ningún dato (nin en memoria nin en disco), lánzase a descarga e devólvese ErroDatos.
+    """
+    with _bloqueo:
+        if _cache['datos'] is None and _cache['caduca'] == 0.0:
+            _cache['datos'], descargado = _le_disco()
+            _cache['caduca'] = descargado + CACHE_SEGUNDOS if _cache['datos'] is not None else 0.0
+        datos = _cache['datos']
+        caducou = time.time() >= _cache['caduca']
+    if caducou:
+        inicia_actualizacion()
+    if datos is None:
+        raise ErroDatos()
+    return datos
 
 
 def distancia_km(lat1, lon1, lat2, lon2):
