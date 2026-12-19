@@ -202,4 +202,14 @@ def test_aforro_fronte_a_mais_cara(cliente):
     # Gasóleo A en Lugo: máis barata 1,349 e máis cara 1,479 -> (1,479 - 1,349) x 50 = 6,50 €
     html = cliente.get('/?c=lugo').get_data(as_text=True)
     assert 'aforras <strong class="resumo__aforro num">6,50 €</strong> fronte á máis cara' in html
-    assert '1,479</span> €/l)' in html
+    assert '1,479</span> €/l' in html
+    assert 'Shell (Lugo)' in html
+
+
+def test_portada_resumo_de_toda_galiza(cliente, monkeypatch):
+    # A lista só amosa as N máis baratas, pero o resumo usa todas as de Galiza
+    monkeypatch.setattr(gasolineiras, 'MAX_GALIZA', 2)
+    html = cliente.get('/').get_data(as_text=True)
+    assert 'Media de Galiza' in html and 'Máis cara de Galiza' in html
+    assert '1,479</span> €/l' in html  # Shell Lugo, a máis cara das 11
+    assert 'Shell (Lugo)' in html
