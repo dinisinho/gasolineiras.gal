@@ -46,8 +46,21 @@
         <span>{{ actualizado }}</span>
       </div>
       <p class="resumo__prezo"><span class="num">{{ resumo.minimo|prezo }}</span> <span class="resumo__unidade">€/l</span></p>
-      <p class="resumo__texto">en <strong>{{ resumo.mais_barata.nome }}</strong> ({{ resumo.mais_barata.localidade }}).
-        {% if gasolineiras|length > 1 %}A media é <span class="num">{{ resumo.media|prezo }}</span> €/l.{% if resumo.aforro_50 >= 0.01 %} Enchendo 50 l aquí aforras <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong> fronte á máis cara (<span class="num">{{ resumo.maximo|prezo }}</span> €/l).{% endif %}{% endif %}</p>
+      <p class="resumo__texto">en <strong>{{ resumo.mais_barata.nome }}</strong> ({{ resumo.mais_barata.localidade }}).</p>
+      {% if total_resumo > 1 %}
+      <dl class="resumo__datos">
+        <div>
+          <dt>{% if modo == 'galiza' %}Media de Galiza{% else %}Media{% endif %}</dt>
+          <dd><span class="num">{{ resumo.media|prezo }}</span> €/l</dd>
+        </div>
+        <div>
+          <dt>{% if modo == 'galiza' %}Máis cara de Galiza{% else %}Máis cara{% endif %}</dt>
+          <dd><span class="num">{{ resumo.maximo|prezo }}</span> €/l</dd>
+          <dd class="resumo__nome">{{ resumo.mais_cara.nome }} ({{ resumo.mais_cara.localidade }})</dd>
+        </div>
+      </dl>
+      {% if resumo.aforro_50 >= 0.01 %}<p class="resumo__texto">Enchendo 50 l na máis barata aforras <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong> fronte á máis cara.</p>{% endif %}
+      {% endif %}
     </section>
     {% endif %}
 

@@ -98,6 +98,10 @@ h1 { font-family: var(--titulos); font-size: 26px; line-height: 1.15; letter-spa
 .resumo__texto { font-size: 14px; color: #DCE3EE; }
 .resumo__texto strong { color: #FFFFFF; }
 .resumo__texto .resumo__aforro { color: #7FE0BE; }
+.resumo__datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 2px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.resumo__datos dt { font-size: 12px; color: #B8C3D6; }
+.resumo__datos dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
+.resumo__datos dd.resumo__nome { font-size: 12px; font-weight: 400; color: #DCE3EE; }
 
 /* Barra sobre a lista */
 .barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px; }

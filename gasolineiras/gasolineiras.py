@@ -89,6 +89,7 @@ def index():
         lugar = 'preto de ti'
         candidatas = preto_de(datos['gasolineiras'], latitude, lonxitude, RADIO_PRETO_KM)
         lista, sen_combustible = ordena_por_prezo(candidatas, combustible)
+        lista_resumo = lista
         lista = lista[:MAX_PRETO]
         ids_concellos = []
     elif ids_concellos:
@@ -96,10 +97,13 @@ def index():
         lugar = 'en ' + _xunta_nomes([datos['nomes_concellos'][c] for c in ids_concellos])
         candidatas = [g for g in datos['gasolineiras'] if g['id_concello'] in ids_concellos]
         lista, sen_combustible = ordena_por_prezo(candidatas, combustible)
+        lista_resumo = lista
     else:
         modo = 'galiza'
         lugar = 'en toda Galiza'
         lista, _ = ordena_por_prezo(datos['gasolineiras'], combustible)
+        # O resumo (máis barata, media e máis cara) faise con todas as de Galiza, non só coas da lista
+        lista_resumo = lista
         lista = lista[:MAX_GALIZA]
         sen_combustible = 0
 
@@ -132,7 +136,8 @@ def index():
         seleccionados=ids_concellos,
         gasolineiras=lista,
         sen_combustible=sen_combustible,
-        resumo=resumo(lista),
+        resumo=resumo(lista_resumo),
+        total_resumo=len(lista_resumo),
         actualizado=datos['actualizado'],
         fonte=datos['fonte'],
         url_fonte=datos.get('url_fonte'),
