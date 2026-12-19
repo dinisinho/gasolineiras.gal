@@ -98,6 +98,7 @@
           <div class="tarxeta__prezo">
             <span class="prezo num">{{ g.prezo|prezo }}</span>
             <span class="diferenza num">{% if loop.first %}a máis barata{% elif g.prezo - resumo.minimo < 0.0005 %}mesmo prezo{% else %}+{{ ('%.1f'|format((g.prezo - resumo.minimo) * 100))|replace('.', ',') }} cént.{% endif %}</span>
+            {% if not loop.first and g.prezo - resumo.minimo >= 0.0005 %}<span class="diferenza diferenza--50 num">+{{ ((g.prezo - resumo.minimo) * 50)|euros }} € en 50 l</span>{% endif %}
           </div>
         </div>
         <div class="tarxeta__pe">

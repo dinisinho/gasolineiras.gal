@@ -213,3 +213,11 @@ def test_portada_resumo_de_toda_galiza(cliente, monkeypatch):
     assert 'Media de Galiza' in html and 'Máis cara de Galiza' in html
     assert '1,479</span> €/l' in html  # Shell Lugo, a máis cara das 11
     assert 'Shell (Lugo)' in html
+
+
+def test_diferenza_en_50_litros(cliente):
+    # Gasóleo A en Lugo: Petroprix 1,355 fronte a 1,349 -> +0,6 cént. e +0,30 € en 50 l
+    html = cliente.get('/?c=lugo').get_data(as_text=True)
+    assert '+0,6 cént.' in html
+    assert '+0,30 € en 50 l' in html
+    assert '+6,50 € en 50 l' in html  # Shell, a máis cara
