@@ -107,6 +107,13 @@ def index():
         lista = lista[:MAX_GALIZA]
         sen_combustible = 0
 
+    # A media de Galiza amósase sempre, tamén nas buscas por concello ou "preto de min"
+    if modo == 'galiza':
+        media_galiza = resumo(lista_resumo)['media'] if lista_resumo else None
+    else:
+        todas, _ = ordena_por_prezo(datos['gasolineiras'], combustible)
+        media_galiza = resumo(todas)['media'] if todas else None
+
     # Ligazóns para cambiar de combustible mantendo a busca
     parametros = {}
     if modo == 'preto':
@@ -138,6 +145,7 @@ def index():
         sen_combustible=sen_combustible,
         resumo=resumo(lista_resumo),
         total_resumo=len(lista_resumo),
+        media_galiza=media_galiza,
         actualizado=datos['actualizado'],
         fonte=datos['fonte'],
         url_fonte=datos.get('url_fonte'),

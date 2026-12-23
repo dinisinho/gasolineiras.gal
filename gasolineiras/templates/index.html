@@ -47,20 +47,30 @@
       </div>
       <p class="resumo__prezo"><span class="num">{{ resumo.minimo|prezo }}</span> <span class="resumo__unidade">€/l</span></p>
       <p class="resumo__texto">en <strong>{{ resumo.mais_barata.nome }}</strong> ({{ resumo.mais_barata.localidade }}).</p>
-      {% if total_resumo > 1 %}
-      <dl class="resumo__datos">
+      {% if total_resumo > 1 or (media_galiza and modo != 'galiza') %}
+      <dl class="resumo__datos{% if total_resumo > 1 and modo != 'galiza' and media_galiza %} resumo__datos--3{% endif %}">
+        {% if total_resumo > 1 %}
         <div>
-          <dt>{% if modo == 'galiza' %}Media de Galiza{% else %}Media{% endif %}</dt>
+          <dt>{% if modo == 'galiza' %}Media de Galiza{% else %}Media aquí{% endif %}</dt>
           <dd><span class="num">{{ resumo.media|prezo }}</span> €/l</dd>
         </div>
+        {% endif %}
+        {% if media_galiza and modo != 'galiza' %}
+        <div>
+          <dt>Media de Galiza</dt>
+          <dd><span class="num">{{ media_galiza|prezo }}</span> €/l</dd>
+        </div>
+        {% endif %}
+        {% if total_resumo > 1 %}
         <div>
           <dt>{% if modo == 'galiza' %}Máis cara de Galiza{% else %}Máis cara{% endif %}</dt>
           <dd><span class="num">{{ resumo.maximo|prezo }}</span> €/l</dd>
           <dd class="resumo__nome">{{ resumo.mais_cara.nome }} ({{ resumo.mais_cara.localidade }})</dd>
         </div>
+        {% endif %}
       </dl>
-      {% if resumo.aforro_50 >= 0.01 %}<p class="resumo__texto">Enchendo 50 l na máis barata aforras <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong> fronte á máis cara.</p>{% endif %}
       {% endif %}
+      {% if total_resumo > 1 and resumo.aforro_50 >= 0.01 %}<p class="resumo__texto">Enchendo 50 l na máis barata aforras <strong class="resumo__aforro num">{{ resumo.aforro_50|euros }} €</strong> fronte á máis cara.</p>{% endif %}
     </section>
     {% endif %}
 
