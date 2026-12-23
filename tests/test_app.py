@@ -221,3 +221,13 @@ def test_diferenza_en_50_litros(cliente):
     assert '+0,6 cént.' in html
     assert '+0,30 € en 50 l' in html
     assert '+6,50 € en 50 l' in html  # Shell, a máis cara
+
+
+def test_media_de_galiza_en_calquera_busca(cliente):
+    # Nas buscas por concello amósase tamén a media de todas as gasolineiras de Galiza
+    datos = functions.obter_datos()
+    todas, _ = functions.ordena_por_prezo(datos['gasolineiras'], functions.COMBUSTIBLE_DEFECTO)
+    media = gasolineiras.filtro_prezo(functions.resumo(todas)['media'])
+    html = cliente.get('/?c=lugo').get_data(as_text=True)
+    assert 'Media aquí' in html
+    assert f'<dt>Media de Galiza</dt>\n          <dd><span class="num">{media}</span>' in html
